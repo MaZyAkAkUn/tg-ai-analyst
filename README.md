@@ -92,7 +92,7 @@ Requirements:
   [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
 
 ```powershell
-git clone <repository-url>
+git clone https://github.com/MaZyAkAkUn/tg-ai-analyst.git
 cd tg-ai-analyst
 .\run.ps1
 ```
