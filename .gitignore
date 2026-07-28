@@ -50,3 +50,9 @@ pytest-cache-files-*/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local product research and consultant notes
+analyst_profiles.md
+analyst_profiles_general_insights_graber.md
+analyst_profiles_intel.md
+bulk_teelgram_import_throughts.md
