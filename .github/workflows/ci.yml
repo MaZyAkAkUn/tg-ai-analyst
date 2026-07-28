@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Scan Git-eligible files for secrets
+        run: python scripts/check_secrets.py
+
+      - name: Validate documentation links and encoding
+        run: python scripts/check_docs.py
+
+      - name: Run Python tests
+        run: python -m pytest -q
+
+      - name: Check main UI JavaScript syntax
+        run: node --check app/static/app.js
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: workflow-editor/package-lock.json
+
+      - name: Install editor dependencies
+        working-directory: workflow-editor
+        run: npm ci
+
+      - name: Build Advanced Workflow Editor
+        working-directory: workflow-editor
+        run: npm run build
+
+      - name: Verify committed editor build is current
+        run: git diff --exit-code -- app/static/workflow-editor

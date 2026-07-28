@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TG AI Analyst</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">T</span>
+        <div><strong>TG AI Analyst</strong><small>local workspace</small></div>
+      </div>
+      <nav>
+        <button class="nav-item active" data-view="setup"><span>01</span> Підключення</button>
+        <button class="nav-item" data-view="import"><span>02</span> Імпорт</button>
+        <button class="nav-item" data-view="messages"><span>03</span> Повідомлення</button>
+        <button class="nav-item" data-view="analysis"><span>04</span> Аналіз</button>
+        <button class="nav-item" data-view="workflows"><span>05</span> Workflow</button>
+        <button class="nav-item" data-view="insights"><span>06</span> Insights</button>
+        <button class="nav-item" data-view="history"><span>07</span> Результати</button>
+      </nav>
+      <div class="sidebar-status">
+        <div><i id="tg-dot"></i><span id="tg-mini">Telegram не підключено</span></div>
+        <div><i id="or-dot"></i><span id="or-mini">OpenRouter не налаштовано</span></div>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Локальний інструмент</p>
+          <h1 id="view-title">Підключення</h1>
+        </div>
+        <div class="topbar-actions">
+          <div class="project-switcher">
+            <span id="project-accent" class="project-accent"></span>
+            <div class="project-switcher-content">
+              <label for="project-select">Активний проєкт</label>
+              <div class="project-picker">
+                <button
+                  id="project-picker-button"
+                  class="project-picker-button"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="project-menu"
+                >
+                  <span id="project-picker-value">—</span>
+                  <span class="project-picker-chevron" aria-hidden="true"></span>
+                </button>
+                <div id="project-menu" class="project-menu hidden" role="listbox" tabindex="-1"></div>
+              </div>
+              <select id="project-select" class="visually-hidden" aria-label="Активний проєкт" tabindex="-1"></select>
+              <small id="project-meta">Локальний проєкт</small>
+            </div>
+            <button id="project-new" class="icon-button" type="button" title="Новий проєкт">+</button>
+          </div>
+          <div class="privacy-pill">Дані зберігаються локально</div>
+        </div>
+      </header>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+
+      <section id="view-setup" class="view active">
+        <div class="grid two">
+          <article class="card">
+            <div class="card-heading">
+              <div><p class="step">Telegram API</p><h2>Облікові дані застосунку</h2></div>
+              <span id="tg-config-badge" class="badge">Не налаштовано</span>
+            </div>
+            <p class="muted">Створіть застосунок на <a href="https://my.telegram.org/apps" target="_blank" rel="noreferrer">my.telegram.org</a>. Ключі зберігаються локально в SQLite й автоматично підвантажуються після перезапуску.</p>
+            <form id="config-form" class="form-stack">
+              <label>Telegram API ID<input id="api-id" type="number" min="1" placeholder="12345678"></label>
+              <label>Telegram API hash<input id="api-hash" type="password" autocomplete="off" placeholder="32-символьний hash"></label>
+              <label>OpenRouter API key<input id="openrouter-key" type="password" autocomplete="off" placeholder="sk-or-v1-…"></label>
+              <label>Модель за замовчуванням<input id="default-model" type="text" value="openai/gpt-oss-120b:nitro"></label>
+              <button class="primary" type="submit">Застосувати налаштування</button>
+            </form>
+          </article>
+
+          <article class="card auth-card">
+            <div class="card-heading">
+              <div><p class="step">Telegram session</p><h2>Вхід через QR</h2></div>
+              <span id="auth-badge" class="badge">Не підключено</span>
+            </div>
+            <div id="auth-idle" class="auth-state">
+              <div class="qr-placeholder">QR</div>
+              <p>Відкрийте Telegram → Налаштування → Пристрої → Підключити пристрій.</p>
+              <button id="qr-start" class="primary" type="button">Створити QR-код</button>
+            </div>
+            <div id="auth-qr" class="auth-state hidden">
+              <img id="qr-image" alt="QR-код для входу в Telegram">
+              <p>Відскануйте код у мобільному Telegram. Якщо він протермінувався — створіть новий.</p>
+              <button id="qr-refresh" class="secondary" type="button">Оновити QR</button>
+            </div>
+            <form id="twofa-form" class="auth-state hidden">
+              <p>Для цього акаунта ввімкнена двофакторна автентифікація.</p>
+              <label>Пароль 2FA<input id="twofa-password" type="password" autocomplete="current-password"></label>
+              <button class="primary" type="submit">Завершити вхід</button>
+            </form>
+            <div id="auth-ready" class="auth-state hidden">
+              <div class="success-icon">✓</div>
+              <h3 id="auth-user">Підключено</h3>
+              <p>Сесію збережено локально; повторний QR після перезапуску не потрібен.</p>
+              <button id="logout" class="danger-ghost" type="button">Вийти й видалити сесію</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-import" class="view">
+        <div class="grid import-grid">
+          <article class="card">
+            <div class="card-heading">
+              <div><p class="step">Нове джерело</p><h2>Що імпортуємо</h2></div>
+            </div>
+            <form id="import-form" class="form-stack">
+              <label>Канал, чат або ID
+                <div class="input-action">
+                  <input id="chat-input" type="text" required placeholder="@channel, t.me/channel або -100…">
+                  <button id="dialog-search" class="icon-button" type="button" title="Показати мої чати">⌕</button>
+                </div>
+              </label>
+              <div id="dialog-results" class="dialog-results hidden"></div>
+              <div class="form-row">
+                <label>Кількість<input id="message-count" type="number" min="1" max="10000" value="200"></label>
+                <label>Автор (необовʼязково)<input id="sender-filter" type="text" placeholder="@username або ID"></label>
+              </div>
+              <div class="form-row">
+                <label>Від<input id="date-from" type="datetime-local"></label>
+                <label>До<input id="date-to" type="datetime-local"></label>
+              </div>
+              <button class="primary" type="submit">Імпортувати повідомлення</button>
+              <p class="hint">Імпортується текст і метадані. Медіафайли не завантажуються, але їх тип фіксується.</p>
+            </form>
+          </article>
+          <article class="card">
+            <div class="card-heading">
+              <div><p class="step">Локальна бібліотека</p><h2>Збережені імпорти</h2></div>
+              <button id="imports-refresh" class="text-button" type="button">Оновити</button>
+            </div>
+            <div id="imports-list" class="imports-list empty-state">Ще немає імпортів.</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-messages" class="view">
+        <article class="card full">
+          <div class="card-heading toolbar-heading">
+            <div><p class="step">Корпус</p><h2 id="messages-title">Оберіть імпорт</h2></div>
+            <div class="toolbar">
+              <select id="message-import-select" aria-label="Імпорт"></select>
+              <input id="message-search" type="search" placeholder="Пошук у текстах чи авторах">
+              <button id="message-search-button" class="secondary" type="button">Знайти</button>
+            </div>
+          </div>
+          <div class="selection-bar">
+            <label><input id="select-all" type="checkbox"> Вибрати всі на сторінці</label>
+            <span id="selection-count">0 вибрано для аналізу</span>
+            <div class="exports">
+              <span>Експорт:</span>
+              <button data-export="json" type="button">JSON</button>
+              <button data-export="csv" type="button">CSV</button>
+              <button data-export="md" type="button">Markdown</button>
+            </div>
+          </div>
+          <div id="messages-list" class="messages-list empty-state">Повідомлення зʼявляться після імпорту.</div>
+          <div class="pagination">
+            <button id="messages-prev" class="secondary" type="button">← Назад</button>
+            <span id="messages-page">0 повідомлень</span>
+            <button id="messages-next" class="secondary" type="button">Далі →</button>
+          </div>
+        </article>
+      </section>
+
+      <section id="view-analysis" class="view">
+        <div class="grid analysis-grid">
+          <article class="card">
+            <div class="card-heading"><div><p class="step">Запит</p><h2>Налаштування аналізу</h2></div></div>
+            <form id="analysis-form" class="form-stack">
+              <div class="profile-panel">
+                <label>Профіль аналізу
+                  <select id="analysis-profile-select">
+                    <option value="">Без профілю / новий</option>
+                  </select>
+                </label>
+                <div class="profile-actions">
+                  <input id="analysis-profile-name" type="text" maxlength="120" placeholder="Назва профілю">
+                  <button id="profile-save" class="secondary" type="button">Зберегти</button>
+                  <button id="profile-duplicate" class="secondary compact hidden" type="button">Дублювати</button>
+                  <button id="profile-delete" class="danger-ghost compact hidden" type="button">Видалити</button>
+                </div>
+                <div id="profile-meta" class="profile-meta muted">Виберіть вбудований профіль або створіть власний.</div>
+              </div>
+              <label>Імпорт<select id="analysis-import-select"></select></label>
+              <label>Модель
+                <div class="input-action">
+                  <input id="analysis-model" type="text" required value="openai/gpt-oss-120b:nitro">
+                  <button id="load-models" class="icon-button" type="button" title="Завантажити моделі">↻</button>
+                </div>
+              </label>
+              <datalist id="models-list"></datalist>
+              <p id="model-limits-hint" class="hint">
+                Завантажте моделі OpenRouter, щоб автоматично врахувати контекстне вікно.
+              </p>
+              <label>Системний промпт<textarea id="system-prompt" rows="3">You analyze Telegram conversations carefully and ground every claim in the supplied messages.</textarea></label>
+              <label>Що потрібно зробити<textarea id="instruction" rows="6" required placeholder="Наприклад: виділи основні теми, позиції авторів, суперечності та наведи ID повідомлень як докази."></textarea></label>
+              <div class="form-row">
+                <label>Temperature<input id="temperature" type="number" min="0" max="2" step="0.01" value="0.2"></label>
+                <label>Max output tokens<input id="max-tokens" type="number" min="64" max="1000000" value="2000"></label>
+              </div>
+              <label>Формат результату
+                <select id="analysis-output-mode">
+                  <option value="structured">Structured JSON → звіт</option>
+                  <option value="markdown">Markdown від моделі</option>
+                </select>
+              </label>
+              <details class="advanced-settings">
+                <summary>Правила доказовості та релевантності</summary>
+                <label>Evidence rules<textarea id="evidence-rules" rows="4" placeholder="Кожен висновок повинен мати source_ref…"></textarea></label>
+                <label>Поріг релевантності<textarea id="relevance-rules" rows="3" placeholder="Не включай повтори без нового змісту…"></textarea></label>
+              </details>
+              <div class="form-row limit-settings">
+                <label class="limit-setting">
+                  <span><input id="limit-messages" type="checkbox" checked> Обмежити кількість повідомлень</span>
+                  <input id="analysis-message-count" type="number" min="1" max="10000" value="500">
+                </label>
+                <label class="limit-setting">
+                  <span><input id="limit-chars" type="checkbox" checked> Обмежити кількість символів</span>
+                  <input id="max-chars" type="number" min="2000" max="1000000" value="120000">
+                </label>
+              </div>
+              <button class="primary" type="submit">Надіслати до OpenRouter</button>
+            </form>
+          </article>
+          <article class="card">
+            <div class="card-heading"><div><p class="step">Контекст</p><h2>Що включити</h2></div></div>
+            <div class="check-grid">
+              <label><input id="include-text" type="checkbox" checked> Текст повідомлень</label>
+              <label><input id="include-sender" type="checkbox" checked> Імʼя та ID автора</label>
+              <label><input id="include-date" type="checkbox" checked> Дата й час</label>
+              <label><input id="include-id" type="checkbox"> ID повідомлення</label>
+              <label><input id="include-engagement" type="checkbox"> Перегляди й пересилання</label>
+              <label><input id="include-reply" type="checkbox"> Посилання на reply</label>
+              <label><input id="include-media" type="checkbox"> Тип медіа</label>
+            </div>
+            <div class="scope-note">
+              <strong id="analysis-scope">Усі повідомлення вибраного імпорту</strong>
+              <p>Беруться найновіші повідомлення в межах заданої кількості. Якщо ви відмітили повідомлення вручну, ліміт застосовується до вибірки.</p>
+            </div>
+            <div class="pipeline-preview-card">
+              <div class="preview-heading">
+                <div><p class="step">Simple mode</p><h3>Workflow виконання</h3></div>
+                <span id="pipeline-run-id" class="muted"></span>
+              </div>
+              <div id="simple-pipeline" class="pipeline-strip">
+                <div class="pipeline-node" data-simple-node="source"><small>Source</small><strong>Telegram</strong></div>
+                <span>→</span>
+                <div class="pipeline-node" data-simple-node="analyze"><small>Analyze</small><strong>Profile</strong></div>
+                <span>→</span>
+                <div class="pipeline-node" data-simple-node="verify"><small>Verify</small><strong>Evidence</strong></div>
+                <span>→</span>
+                <div class="pipeline-node" data-simple-node="report"><small>Output</small><strong>Report</strong></div>
+              </div>
+            </div>
+            <div class="corpus-preview">
+              <div class="preview-heading">
+                <div><p class="step">Попередня оцінка</p><h3>Розмір запиту</h3></div>
+                <button id="preview-refresh" class="text-button" type="button">Перерахувати</button>
+              </div>
+              <div id="preview-stats" class="stats-grid">
+                <div><strong>—</strong><span>повідомлень</span></div>
+                <div><strong>—</strong><span>символів</span></div>
+                <div><strong>—</strong><span>≈ токенів</span></div>
+              </div>
+              <p id="preview-note" class="hint">Заповніть завдання, щоб оцінити корпус до відправлення.</p>
+            </div>
+            <div id="live-result" class="live-result markdown-body empty-state">Результат аналізу зʼявиться тут.</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-workflows" class="view">
+        <div class="grid workflow-grid">
+          <article class="card">
+            <div class="card-heading">
+              <div><p class="step">Каталог</p><h2>Workflow templates</h2></div>
+              <div class="workflow-heading-actions">
+                <button id="workflows-refresh" class="text-button" type="button">Оновити</button>
+                <a class="advanced-editor-link" href="/workflow-editor/" target="_blank" rel="noopener noreferrer">Advanced editor ↗</a>
+              </div>
+            </div>
+            <div id="workflow-list" class="workflow-list empty-state">Завантажую workflow…</div>
+          </article>
+          <article class="card">
+            <div class="card-heading">
+              <div><p class="step">Запуск</p><h2 id="workflow-title">Оберіть workflow</h2></div>
+              <span id="workflow-kind" class="badge">—</span>
+            </div>
+            <p id="workflow-description" class="muted">Шаблон виконується тим самим typed engine, що й Simple mode.</p>
+            <div id="workflow-canvas" class="workflow-canvas empty-state">Оберіть workflow з каталогу.</div>
+            <form id="workflow-run-form" class="form-stack">
+              <label>Імпорт<select id="workflow-import-select"></select></label>
+              <div class="form-row">
+                <label>Кількість повідомлень<input id="workflow-message-count" type="number" min="1" max="10000" value="500"></label>
+                <label>Hard budget, USD<input id="workflow-max-cost" type="number" min="0.001" step="0.001" placeholder="необовʼязково"></label>
+              </div>
+              <div id="workflow-estimate" class="workflow-estimate muted">Спершу оберіть workflow.</div>
+              <div class="form-row">
+                <button id="workflow-preview" class="secondary" type="button">Оцінити</button>
+                <button class="primary" type="submit">Запустити workflow</button>
+              </div>
+            </form>
+          </article>
+        </div>
+        <article class="card full workflow-runs-card">
+          <div class="card-heading">
+            <div><p class="step">Runtime</p><h2>Запуски та node inspector</h2></div>
+            <button id="workflow-runs-refresh" class="text-button" type="button">Оновити</button>
+          </div>
+          <div id="workflow-runs" class="workflow-runs empty-state">Запусків ще немає.</div>
+        </article>
+      </section>
+
+      <section id="view-insights" class="view">
+        <article class="card full">
+          <div class="card-heading">
+            <div>
+              <p class="step">Intelligence findings</p>
+              <h2>Нормалізовані знахідки</h2>
+            </div>
+            <div class="insights-heading-actions">
+              <div class="view-toggle" role="group" aria-label="Вигляд findings">
+                <button id="insights-view-cards" class="secondary active" type="button">Картки</button>
+                <button id="insights-view-table" class="secondary" type="button">Таблиця</button>
+              </div>
+              <button id="insights-refresh" class="text-button" type="button">Оновити</button>
+            </div>
+          </div>
+          <div class="insight-filters">
+            <select id="insights-import" aria-label="Імпорт"></select>
+            <select id="insights-schema" aria-label="Схема">
+              <option value="">Усі схеми</option>
+            </select>
+            <select id="insights-type" aria-label="Тип знахідки">
+              <option value="">Усі типи</option>
+            </select>
+            <select id="insights-confidence" aria-label="Confidence">
+              <option value="">Будь-яка впевненість</option>
+              <option value="0.5">Confidence ≥ 50%</option>
+              <option value="0.7">Confidence ≥ 70%</option>
+              <option value="0.85">Confidence ≥ 85%</option>
+            </select>
+            <input id="insights-search" type="search" placeholder="Пошук у заголовках, тексті, тегах…">
+            <select id="insights-page-size" aria-label="Findings на сторінці">
+              <option value="25">25 / сторінка</option>
+              <option value="50">50 / сторінка</option>
+              <option value="100">100 / сторінка</option>
+            </select>
+            <button id="insights-search-button" class="secondary" type="button">Застосувати</button>
+          </div>
+          <div id="insights-summary" class="insights-summary muted">Завантажую findings…</div>
+          <div id="insights-list" class="insights-list empty-state">Знахідок ще немає.</div>
+          <div id="insights-pagination" class="insights-pagination"></div>
+        </article>
+      </section>
+
+      <section id="view-history" class="view">
+        <article class="card full">
+          <div class="card-heading">
+            <div><p class="step">Архів</p><h2>Історія аналізів</h2></div>
+            <button id="history-refresh" class="text-button" type="button">Оновити</button>
+          </div>
+          <div id="history-list" class="history-list empty-state">Звіти зʼявляться після першого аналізу.</div>
+        </article>
+      </section>
+    </main>
+  </div>
+  <dialog id="finding-sources-dialog" class="sources-dialog">
+    <div class="sources-dialog-head">
+      <div>
+        <p class="step">Evidence</p>
+        <h2 id="finding-sources-title">Джерела знахідки</h2>
+      </div>
+      <button id="finding-sources-close" class="icon-button" type="button" aria-label="Закрити">×</button>
+    </div>
+    <div id="finding-sources-list" class="source-messages"></div>
+  </dialog>
+  <dialog id="project-dialog" class="project-dialog">
+    <form id="project-form" class="form-stack">
+      <div class="sources-dialog-head">
+        <div>
+          <p class="step">Workspace</p>
+          <h2>Новий проєкт</h2>
+        </div>
+        <button id="project-dialog-close" class="icon-button" type="button" aria-label="Закрити">×</button>
+      </div>
+      <div class="project-dialog-body">
+        <p class="muted">Імпорти, аналізи, findings і workflow runs цього проєкту не змішуватимуться з іншими.</p>
+        <label>Назва<input id="project-name" required maxlength="120" placeholder="OSINT: регіональна безпека"></label>
+        <label>Опис<textarea id="project-description" rows="3" maxlength="1000" placeholder="Джерела та аналітична мета проєкту"></textarea></label>
+        <label>Колір<input id="project-color" type="color" value="#9cff57"></label>
+        <button class="primary" type="submit">Створити й активувати</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="busy" class="busy hidden"><div class="spinner"></div><p id="busy-text">Працюю…</p></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

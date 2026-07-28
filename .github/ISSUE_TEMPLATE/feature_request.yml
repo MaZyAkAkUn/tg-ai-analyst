@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a focused product or analytical capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the smallest useful workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: provenance
+    attributes:
+      label: Evidence and provenance
+      description: How should outputs remain traceable to source messages?
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy and cost impact
+      description: Does this transmit more data, store new sensitive data, or add LLM calls?
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This proposal does not include real private Telegram content.
+          required: true
