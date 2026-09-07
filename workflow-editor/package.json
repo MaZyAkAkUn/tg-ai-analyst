@@ -8,7 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@xyflow/react": "^12.8.4",
+    "@xyflow/react": "^12.11.6",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
