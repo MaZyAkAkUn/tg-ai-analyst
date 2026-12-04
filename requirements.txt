@@ -6,4 +6,4 @@ python-dotenv==1.1.1
 qrcode[pil]==8.2
 Telethon==1.40.0
 tiktoken==0.13.0
-uvicorn[standard]==0.35.0
+uvicorn[standard]==0.51.0
